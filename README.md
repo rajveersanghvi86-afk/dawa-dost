@@ -23,6 +23,9 @@ Older patients often take several medicines a day from prescriptions written in 
 
 All safety rules have live tests on the **Safety** page (`safety.html`). They run in the browser with no AI and no internet.
 
+## Install on your phone
+Open the live app and tap **Install app** (Android/Chrome), or in Safari tap **Share → Add to Home Screen** (iPhone). Once installed, it opens without internet; reading a new prescription with Gemini still needs internet.
+
 ## Modes
 - **Gemini AI mode**: paste a free key from [Google AI Studio](https://aistudio.google.com/app/apikey). It is stored only in your browser.
 - **Basic mode** (no key): reads printed prescriptions on the device with Tesseract OCR. Results are labelled "Basic mode". There are no AI explanations.
@@ -59,7 +62,8 @@ samples/           fictional prescriptions for demos
 - The Gemini key sits in the browser. This is fine for a demo; a real launch would move calls to a small server.
 
 ## Links
-- Live app: https://myvlack77coool.github.io/dawa-dost/
+- Live app: https://rajveersanghvi86-afk.github.io/dawa-dost/
+- Code: https://github.com/rajveersanghvi86-afk/dawa-dost
 - Built by Rajveer Sanghvi, Grade 9, Garodia International Centre for Learning, Mumbai
 
 ## Credits

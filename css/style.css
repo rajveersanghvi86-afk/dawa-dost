@@ -169,3 +169,22 @@ footer { border-top: 1px solid var(--line); padding: 1.5rem 0; font-size: .85rem
   .chart { border-width: 3px; }
   .chart td, .chart th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Install app */
+.btn-install { background: var(--teal); color: #fff; padding: .5rem 1rem; font-size: .92rem; margin-left: .5rem; }
+@media (max-width: 800px) { .btn-install span { display: none; } .btn-install { padding: .45rem .7rem; margin-left: .2rem; } .logo { font-size: 1.3rem; } }
+.install-sheet { position: fixed; inset: 0; background: rgba(31,41,51,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 100; padding: 1rem; }
+.install-sheet .card { max-width: 460px; width: 100%; }
+.install-sheet ol { margin: .8rem 0 1rem 1.3rem; }
+.install-sheet li { margin: .4rem 0; }
+.share-ico { display: inline-block; border: 1.5px solid var(--ink); border-radius: 6px; padding: 0 .35rem; font-size: .9rem; }
+@media (display-mode: standalone) { .nav { padding-top: env(safe-area-inset-top); } }
+.logo { white-space: nowrap; }
+@media (max-width: 480px) {
+  .nav .container { padding: 0 .7rem; gap: .3rem; }
+  .logo { font-size: 1.1rem; gap: .25rem; }
+  .logo .pill { width: 22px; height: 12px; }
+  .nav-links { gap: 0; }
+  .nav-links a { padding: .35rem .4rem; font-size: .8rem; }
+}
+.share-ico { border: 0; padding: 0; vertical-align: -4px; }

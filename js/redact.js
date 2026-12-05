@@ -44,7 +44,8 @@ export function createRedactor(canvas, { onChange = () => {} } = {}) {
   return {
     async load(blob) {
       const bmp = await createImageBitmap(blob);
-      const scale = Math.min(1, 1600 / bmp.width);
+      // Keep up to 2400px so small handwriting stays readable for Gemini.
+      const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
       canvas.width = Math.round(bmp.width * scale);
       canvas.height = Math.round(bmp.height * scale);
       img = bmp; boxes = []; draw(); onChange(0);
@@ -54,6 +55,6 @@ export function createRedactor(canvas, { onChange = () => {} } = {}) {
     undo() { boxes.pop(); draw(); onChange(boxes.length); },
     clear() { boxes = []; draw(); onChange(0); },
     count: () => boxes.length,
-    toBlob() { drag = null; draw(); return new Promise(r => canvas.toBlob(r, 'image/png')); },
+    toBlob() { drag = null; draw(); return new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92)); },
   };
 }

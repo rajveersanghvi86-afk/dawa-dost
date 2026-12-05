@@ -4,6 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dawa Dost: your medicines, explained in your language</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#e8772e">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dawa Dost">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="description" content="Take a photo of a prescription and understand every medicine in Hindi, Marathi, Gujarati or English.">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -26,6 +35,7 @@
         <div class="row mt-3">
           <a href="scan.html" class="btn btn-primary btn-big">📷 Scan a prescription</a>
           <a href="safety.html" class="btn btn-ghost btn-big">🛡️ See the safety tests</a>
+          <button type="button" class="btn btn-teal btn-big hidden" data-install>📲 Install on your phone</button>
         </div>
       </div>
       <div class="card" id="preview" aria-label="Example medicine chart"></div>
@@ -45,7 +55,7 @@
 
   <footer><div class="container spread">
     <span>Dawa Dost is for understanding only. It is not medical advice. Always follow your doctor and pharmacist.</span>
-    <span>Built by Rajveer Sanghvi · SparkX 2026</span>
+    <span>Built by Rajveer Sanghvi · SparkX 2026 · <a href="https://github.com/rajveersanghvi86-afk/dawa-dost">Code on GitHub</a></span>
   </div></footer>
 
   <script type="module">
@@ -59,5 +69,6 @@
     el.classList.add('chart'); el.style.padding = '0';
     el.innerHTML = renderChart(demo, 'hi');
   </script>
+  <script type="module" src="js/pwa.js"></script>
 </body>
 </html>

@@ -94,6 +94,7 @@ Rules:
   OD = once daily (morning 1), BD/BID = morning 1 + night 1, TDS/TID = morning 1 + afternoon 1 + night 1, QID = all four 1, HS = night 1, SOS/PRN = asNeeded true with pattern all 0.
   AC = before food, PC = after food. "x 5 days" or "5/7" means durationDays 5. "1/12" means 30 days.
   "1/2" or "½" in a pattern slot means half a tablet: use 0.5.
+- Read slowly, line by line. Prescriptions are often handwritten: use your knowledge of medicine names sold in India (brand and generic) to read unclear handwriting, but only when the letters really fit.
 - NEVER guess. If a name, strength, pattern or duration cannot be read with confidence, set it to null (or pattern all 0), list the field name in unclearFields, and set confidence to "low".
 - Only list medicines that are actually written. Do not add any.
 - Privacy: do NOT copy the patient's name, age, phone number or address anywhere. In rawText replace them with [hidden].
