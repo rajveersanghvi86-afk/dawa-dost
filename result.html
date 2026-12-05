@@ -36,12 +36,20 @@
         <select id="lang" aria-label="Language"></select>
         <button class="btn btn-teal" id="speak">🔊 Read aloud</button>
         <button class="btn btn-ghost" id="print">🖨️ Print chart</button>
+        <button class="btn btn-ghost" id="remind-btn">⏰ Reminders</button>
+        <button class="btn btn-ghost" id="share">📤 Share</button>
         <button class="btn btn-ghost" id="save">💾 Save</button>
       </div>
     </div>
 
     <div class="banner info mt-2 no-print"><span class="ico">ℹ️</span><div id="disclaimer"></div></div>
     <div id="warnings" class="no-print"></div>
+    <div class="card mb-2 no-print hidden" id="remind-card">
+      <div class="spread"><h3>⏰ Daily medicine reminders</h3><button class="btn btn-ghost" id="remind-close" type="button">✕</button></div>
+      <p class="small muted">Choose the time for each part of the day. Dawa Dost makes a calendar file with a daily alarm for each time, listing the medicines to take. Open it with Google Calendar or the iPhone Calendar to add the reminders.</p>
+      <div class="row mt-2" id="remind-times"></div>
+      <div class="row mt-2"><button class="btn btn-primary" id="remind-dl" type="button">📅 Add to my calendar</button><span class="small muted" id="remind-note"></span></div>
+    </div>
 
     <div class="result-grid mt-2">
       <div>
@@ -76,6 +84,8 @@
     import { checkQuestion, cleanExplanation, stripDoseNumbers, scrubPII, esc } from './js/guard.js';
     import { renderChart, chartSpeech, SLOTS } from './js/schedule.js';
     import { store, speech, toast } from './js/ui.js';
+    import { detectInteractions } from './js/interactions.js';
+    import { buildICS, shareText, DEFAULT_TIMES } from './js/extras.js';
 
     const $ = id => document.getElementById(id);
     const data = store.getCurrent();
@@ -134,9 +144,11 @@
           ${e.removed ? `<p class="small"><span class="badge saffron">🛡️ Safety filter removed ${e.removed} dose mention${e.removed > 1 ? 's' : ''} from the AI's text</span></p>` : ''}`;
         else if (explainState === 'loading') body = '<div class="skeleton" style="width:70%"></div><div class="skeleton"></div><div class="skeleton" style="width:85%"></div>';
         else body = `<p class="small muted">${esc(explainState)}</p>`;
+        if (editing === i) return editForm(m, i);
+        const badge = m.checkedByUser ? '<span class="badge ok">✔️ Checked by you</span>' : `<span class="badge ${conf}">${m.confidence} confidence</span>`;
         return `
           <div class="card med ${m.confidence === 'low' ? 'low' : ''}">
-            <div class="spread"><h3 class="${u('name')}"><bdi>${esc(m.name)}</bdi></h3><span class="badge ${conf}">${m.confidence} confidence</span></div>
+            <div class="spread"><h3 class="${u('name')}"><bdi>${esc(m.name)}</bdi></h3><div class="row">${badge}<button class="btn btn-ghost no-print" style="padding:.35rem .8rem;font-size:.85rem" data-edit="${i}" type="button">✏️ Fix</button></div></div>
             <div class="chips">
               <span class="chip${u('strength')}"><bdi>${esc(m.strength || '? strength')}</bdi></span>
               <span class="chip${u('pattern')}">${esc(whenText(m))}</span>
@@ -148,6 +160,84 @@
           </div>`;
       }).join('');
     }
+
+    // ---- Fix a misread medicine (the person, not the AI, has the final say) ----
+    let editing = -1;
+    function editForm(m, i) {
+      const num = (k) => `<label class="small">${esc(SLOTS.find(s => s.key === k).ico)} ${esc(t(k, lang))}<br><input type="number" min="0" max="4" step="0.5" name="${k}" value="${m.pattern[k]}" style="width:5.5rem"></label>`;
+      const sel = (v, l) => `<option value="${v}" ${m.food === v ? 'selected' : ''}>${esc(l)}</option>`;
+      return `
+        <form class="card med" data-form="${i}">
+          <h3>✏️ Fix this medicine</h3>
+          <p class="small muted">Copy exactly what is written on the prescription. Clashes and the chart are re-checked after you save.</p>
+          <div class="row mt-2">
+            <label class="small">Medicine name<br><input type="text" name="name" value="${esc(m.name)}" required style="width:14rem"></label>
+            <label class="small">Strength<br><input type="text" name="strength" value="${esc(m.strength || '')}" placeholder="e.g. 500 mg" style="width:8rem"></label>
+            <label class="small">Days<br><input type="number" name="days" min="0" max="365" value="${m.durationDays || ''}" style="width:6rem"></label>
+          </div>
+          <div class="row mt-2">${['morning', 'afternoon', 'evening', 'night'].map(num).join('')}</div>
+          <div class="row mt-2">
+            <label class="small"><input type="checkbox" name="asNeeded" ${m.asNeeded ? 'checked' : ''}> ${esc(t('asNeeded', lang))}</label>
+            <label class="small">Food<br><select name="food">${sel('unknown', 'Not written')}${sel('before', t('before', lang))}${sel('after', t('after', lang))}${sel('with', t('with', lang))}${sel('any', 'Any time')}</select></label>
+          </div>
+          <div class="row mt-3"><button class="btn btn-primary" type="submit">✔️ Save</button><button class="btn btn-ghost" type="button" data-cancel>Cancel</button></div>
+        </form>`;
+    }
+    $('meds').addEventListener('click', e => {
+      const ed = e.target.closest('[data-edit]');
+      if (ed) { editing = +ed.dataset.edit; renderMeds(); $('meds').querySelector('[data-form] input')?.focus(); }
+      if (e.target.closest('[data-cancel]')) { editing = -1; renderMeds(); }
+    });
+    $('meds').addEventListener('submit', e => {
+      e.preventDefault();
+      const f = e.target, i = +f.dataset.form, m = data.medications[i];
+      const v = n => f.elements[n].value.trim();
+      const num = n => { const x = parseFloat(v(n)); return isFinite(x) && x >= 0 && x <= 4 ? x : 0; };
+      const oldName = m.name;
+      Object.assign(m, {
+        name: v('name') || m.name,
+        strength: v('strength') || null,
+        durationDays: parseInt(v('days')) > 0 ? parseInt(v('days')) : null,
+        pattern: { morning: num('morning'), afternoon: num('afternoon'), evening: num('evening'), night: num('night') },
+        asNeeded: f.elements.asNeeded.checked,
+        food: v('food'),
+        unclearFields: [], confidence: 'high', checkedByUser: true,
+      });
+      data.warnings = detectInteractions(data.medications);           // re-check clashes with the corrected list
+      if (m.name !== oldName) data.explanations = {};                  // explanations must match the new name
+      store.setCurrent(data);
+      editing = -1;
+      render(); loadExplanations();
+      toast('Saved. Chart and clash check updated.');
+    });
+
+    // ---- Calendar reminders ----
+    function usedSlots() { return SLOTS.filter(s => data.medications.some(m => !m.asNeeded && m.pattern[s.key] > 0)); }
+    $('remind-btn').onclick = () => {
+      const card = $('remind-card');
+      card.classList.toggle('hidden');
+      $('remind-times').innerHTML = usedSlots().map(s => `<label class="small">${s.ico} ${esc(t(s.key, lang))}<br><input type="time" data-slot="${s.key}" value="${DEFAULT_TIMES[s.key]}"></label>`).join('') || '<span class="small muted">No daily medicines to remind about.</span>';
+      if (!card.classList.contains('hidden')) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    $('remind-close').onclick = () => $('remind-card').classList.add('hidden');
+    $('remind-dl').onclick = () => {
+      const times = { ...DEFAULT_TIMES };
+      document.querySelectorAll('#remind-times [data-slot]').forEach(i => { if (i.value) times[i.dataset.slot] = i.value; });
+      const ics = buildICS(data.medications, lang, times);
+      if (!ics) return toast('No daily medicines to remind about.');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+      a.download = 'dawa-dost-reminders.ics';
+      document.body.appendChild(a); a.click(); a.remove();
+      $('remind-note').textContent = `Reminders start tomorrow and repeat for the number of days on the prescription (30 if not written).`;
+    };
+
+    // ---- Share (WhatsApp, SMS, etc.) ----
+    $('share').onclick = async () => {
+      const text = shareText(data.medications, lang);
+      if (navigator.share) { try { await navigator.share({ title: t('chartTitle', lang), text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    };
 
     let explainState = '';
     async function loadExplanations() {

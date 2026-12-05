@@ -81,6 +81,7 @@
         </div>
         <span class="badge warn" id="mask-count">0 areas hidden</span>
       </div>
+      <div id="quality" class="mt-2"></div>
       <div class="row mt-2 mb-2">
         <button class="btn btn-ghost" id="mask-top">⬛ Hide top strip</button>
         <button class="btn btn-ghost" id="mask-undo">↩ Undo</button>
@@ -113,6 +114,7 @@
     import { detectInteractions } from './js/interactions.js';
     import { scrubPII } from './js/guard.js';
     import { store, toast } from './js/ui.js';
+    import { photoQuality } from './js/extras.js';
 
     const $ = id => document.getElementById(id);
     const SAMPLES = [
@@ -184,8 +186,25 @@
       sourceLabel = label;
       $('pick-step').classList.add('hidden');
       $('mask-step').classList.remove('hidden');
-      try { await redactor.load(blob); } catch { toast('Could not open that image.'); showPick(); }
+      try { await redactor.load(blob); } catch { toast('Could not open that image.'); showPick(); return; }
+      checkQuality(blob);
       $('mask-step').scrollIntoView({ behavior: 'smooth' });
+    }
+    const ISSUE = {
+      'blurry': 'looks blurry. Hold the phone steady and tap the screen to focus.',
+      'dark': 'is too dark. Move near a window or turn on a light.',
+      'washed out': 'is too bright or washed out. Avoid direct glare on the paper.',
+      'low resolution': 'is very small. Take the photo closer, filling the screen with the prescription.',
+    };
+    async function checkQuality(blob) {
+      const box = $('quality');
+      box.innerHTML = '<span class="small muted">Checking photo quality…</span>';
+      try {
+        const q = await photoQuality(blob);
+        box.innerHTML = q.ok
+          ? `<div class="banner info" style="margin:0"><span class="ico">📷</span><div><strong>Photo quality looks good.</strong> <span class="small muted">(sharpness ${q.sharpness}, brightness ${q.brightness})</span></div></div>`
+          : `<div class="banner warn" style="margin:0"><span class="ico">📷</span><div><strong>This photo ${ISSUE[q.issues[0]]}</strong>${q.issues.length > 1 ? `<div class="small">Also: ${q.issues.slice(1).join(', ')}.</div>` : ''}<div class="small muted">A clearer photo gives a more accurate reading. You can still continue. (sharpness ${q.sharpness}, brightness ${q.brightness})</div></div></div>`;
+      } catch { box.innerHTML = ''; }
     }
     function showPick() { $('mask-step').classList.add('hidden'); $('pick-step').classList.remove('hidden'); }
     $('mask-top').onclick = () => redactor.maskTop();

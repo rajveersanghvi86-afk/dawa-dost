@@ -1,12 +1,12 @@
 // Dawa Dost service worker: lets the app install on a phone and open
 // without internet. Reading a prescription with Gemini still needs internet.
 
-const VERSION = 'dawa-dost-v2';
+const VERSION = 'dawa-dost-v3';
 const SHELL = [
   './', './index.html', './scan.html', './result.html', './safety.html', './history.html',
   './manifest.webmanifest', './css/style.css',
   './js/i18n.js', './js/guard.js', './js/gemini.js', './js/schedule.js', './js/interactions.js',
-  './js/redact.js', './js/ui.js', './js/basicOcr.js', './js/pwa.js',
+  './js/redact.js', './js/ui.js', './js/basicOcr.js', './js/pwa.js', './js/extras.js',
   './samples/grandma-bp-sugar.svg', './samples/fever-cold.svg',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon.png',
 ];

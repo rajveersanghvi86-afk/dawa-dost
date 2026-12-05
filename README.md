@@ -21,6 +21,13 @@ Older patients often take several medicines a day from prescriptions written in 
 | Remove any dose the AI writes anyway | **Rule filter** (`stripDoseNumbers`) |
 | Block "can I double my dose?" and crisis questions before the AI sees them | **Rule filter** (`checkQuestion`), with the Tele-MANAS 14416 and 112 helplines |
 
+## Extra features
+- **Photo quality check**: before anything is sent, Dawa Dost measures sharpness and brightness and warns if the photo is blurry, dark or too small.
+- **Fix a misread medicine**: every medicine has a ✏️ Fix button. The person, not the AI, has the final say. After a fix, the clash check and the chart run again.
+- **Calendar reminders**: one tap makes a calendar file with a daily alarm for each time of day, in the chosen language. It works with Google Calendar and iPhone Calendar.
+- **Share on WhatsApp**: sends the chart as text in the chosen language, with no patient details.
+- **Install as an app**: works offline once installed.
+
 All safety rules have live tests on the **Safety** page (`safety.html`). They run in the browser with no AI and no internet.
 
 ## Install on your phone

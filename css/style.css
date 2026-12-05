@@ -82,7 +82,7 @@ main { padding: 2rem 0 4rem; }
 .banner.warn { background: var(--warn-soft); border-color: #f0d67a; }
 .banner.danger { background: var(--danger-soft); border-color: #f2a59c; }
 
-input[type=text], input[type=password], select, textarea {
+input[type=text], input[type=password], input[type=number], input[type=time], select, textarea {
   font: inherit; font-size: 1rem; padding: .7rem 1rem; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; color: var(--ink);
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--saffron); border-color: transparent; }
@@ -190,3 +190,6 @@ footer { border-top: 1px solid var(--line); padding: 1.5rem 0; font-size: .85rem
   .nav-links a { padding: .35rem .4rem; font-size: .8rem; }
 }
 .share-ico { border: 0; padding: 0; vertical-align: -4px; }
+
+form[data-form] label { display: inline-block; margin-right: .4rem; }
+form[data-form] input[type=number] { padding: .5rem .6rem; }
