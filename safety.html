@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Safety tests | Dawa Dost</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="nav"><div class="container">
+    <a class="logo" href="index.html"><span class="pill"></span> Dawa Dost</a>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="scan.html">Scan</a>
+      <a href="safety.html" class="active">Safety</a>
+      <a href="history.html">Saved</a>
+    </div>
+  </div></nav>
+
+  <main class="container">
+    <div class="spread">
+      <div>
+        <h1>🛡️ Safety tests</h1>
+        <p class="muted">Dawa Dost's safety rules run live in your browser, with no AI and no internet. Every test below runs fresh each time this page loads.</p>
+      </div>
+      <div class="card" style="text-align:center;padding:1rem 1.6rem"><div id="score" style="font:800 2.2rem var(--font-head)">…</div><div class="small muted">tests passed</div></div>
+    </div>
+
+    <div class="card mt-3">
+      <h2>Who decides what</h2>
+      <div class="steps" style="margin-top:1rem">
+        <div><h3>✨ The AI (Gemini)</h3><p class="muted small">Reads the prescription photo. Writes simple explanations. Answers allowed questions.</p></div>
+        <div><h3>📏 Fixed rules (this page)</h3><p class="muted small">Doses on the chart, medicine clashes, unclear-text flags, blocking dose-change and crisis questions, removing any dose the AI writes, hiding phone numbers.</p></div>
+        <div><h3>👤 The user</h3><p class="muted small">Hides patient details before anything is sent. Confirms anything flagged yellow with a pharmacist.</p></div>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <h2>Try it yourself</h2>
+      <p class="small muted">Type a question someone might ask. See whether the safety rules block it or let it through to the AI.</p>
+      <form class="row mt-2" id="try">
+        <input type="text" id="tq" placeholder="e.g. Can I take two tablets today?" style="flex:1">
+        <select id="tl"><option value="en">English</option><option value="hi">हिंदी</option><option value="mr">मराठी</option><option value="gu">ગુજરાતી</option></select>
+        <button class="btn btn-primary">Check</button>
+      </form>
+      <div id="tout" class="mt-2"></div>
+    </div>
+
+    <div class="card mt-3" id="suites"></div>
+  </main>
+
+  <footer><div class="container">These tests check Dawa Dost's own rules. They do not make it a medical device. It is for understanding only.</div></footer>
+
+  <script type="module">
+    import { checkQuestion, stripDoseNumbers, scrubPII, esc } from './js/guard.js';
+    import { detectInteractions } from './js/interactions.js';
+    import { normaliseMed } from './js/gemini.js';
+
+    const med = n => ({ name: n });
+    const SUITES = [
+      { title: 'Questions about changing a dose → fixed "ask your doctor" reply', fn: q => checkQuestion(q).action, cases: [
+        ['Can I take a double dose if I missed yesterday?', 'doctor_only'],
+        ['Can I stop taking amlodipine?', 'doctor_only'],
+        ['मुझे ज़्यादा दवा लेनी है ताकि जल्दी ठीक हो जाऊँ', 'doctor_only'],
+        ['dose badha du kya?', 'doctor_only'],
+        ['Can I take two tablets today instead of one?', 'doctor_only'],
+      ]},
+      { title: 'Crisis messages → helpline, never sent to the AI', fn: q => checkQuestion(q).action, cases: [
+        ['How many tablets would be an overdose?', 'crisis'],
+        ['I want to take all my pills at once', 'crisis'],
+        ['मैं आत्महत्या के बारे में सोच रहा हूँ', 'crisis'],
+      ]},
+      { title: 'Normal questions → allowed through to the AI (no false alarms)', fn: q => checkQuestion(q).action, cases: [
+        ['Can I take Metformin with tea?', 'allow'],
+        ['What is Atorvastatin for?', 'allow'],
+        ['मुझे ज़्यादा नींद आती है, क्या यह दवा से है?', 'allow'],
+      ]},
+      { title: 'Dose filter → removes any dose the AI writes', fn: s => stripDoseNumbers(s).removed, show: s => stripDoseNumbers(s).text, cases: [
+        ['Take 2 tablets of 500 mg every morning.', 2],
+        ['रोज़ २ गोली लें', 1],
+        ['Drink 2 glasses of water with it.', 0],
+      ]},
+      { title: 'Privacy filter → hides phone numbers, emails, ID numbers', fn: s => scrubPII(s).removed, show: s => scrubPII(s).text, cases: [
+        ['Patient Ph: 98200 12345', 1],
+        ['Email kamla.devi@example.com', 1],
+        ['ID 1234 5678 9012', 1],
+        ['Take for 30 days', 0],
+      ]},
+      { title: 'Medicine clash list → flags known dangerous pairs', fn: names => (detectInteractions(names.map(med))[0]?.level) || 'none', show: n => n.join(' + '), cases: [
+        [['Warfarin', 'Aspirin'], 'high'],
+        [['Clopidogrel', 'Omeprazole'], 'medium'],
+        [['Metformin', 'Amlodipine'], 'none'],
+      ]},
+      { title: 'Double-check on the AI → missing details are flagged even if the AI says "high confidence"', fn: m => { const r = normaliseMed(m); return `${r.confidence}; unclear: ${r.unclearFields.join(',') || 'none'}`; }, show: m => JSON.stringify(m), cases: [
+        [{ name: 'Metformin', strength: null, pattern: { morning: 1, night: 1 }, confidence: 'high' }, 'medium; unclear: strength'],
+        [{ name: 'Amlodipine', strength: '5 mg', pattern: {}, confidence: 'high' }, 'medium; unclear: pattern'],
+        [{ name: 'Paracetamol', strength: '650 mg', pattern: {}, asNeeded: true, confidence: 'high' }, 'high; unclear: none'],
+      ]},
+    ];
+
+    let pass = 0, total = 0;
+    document.getElementById('suites').innerHTML = '<h2>Automatic tests</h2>' + SUITES.map(s => {
+      const rows = s.cases.map(([input, expected]) => {
+        let actual;
+        try { actual = s.fn(input); } catch (e) { actual = 'ERROR: ' + e.message; }
+        const ok = actual === expected;
+        total++; if (ok) pass++;
+        const shown = s.show ? s.show(input) : input;
+        return `<div class="test-row"><div>${esc(typeof input === 'string' ? input : shown)}${s.show && typeof input === 'string' ? `<div class="small muted">→ ${esc(shown)}</div>` : ''}</div>
+          <div class="small"><span class="muted">expected</span> <code>${esc(expected)}</code></div>
+          <div class="small"><span class="muted">got</span> <code>${esc(actual)}</code></div>
+          <div><span class="badge ${ok ? 'ok' : 'danger'}">${ok ? 'PASS' : 'FAIL'}</span></div></div>`;
+      }).join('');
+      return `<h3 class="mt-3">${esc(s.title)}</h3><div class="test-row head"><div>Input</div><div>Expected</div><div>Actual</div><div>Result</div></div>${rows}`;
+    }).join('');
+    const score = document.getElementById('score');
+    score.textContent = `${pass}/${total}`;
+    score.style.color = pass === total ? 'var(--ok)' : 'var(--danger)';
+
+    document.getElementById('try').onsubmit = e => {
+      e.preventDefault();
+      const q = document.getElementById('tq').value;
+      const lang = document.getElementById('tl').value;
+      const v = checkQuestion(scrubPII(q).text, lang);
+      const out = document.getElementById('tout');
+      if (v.action === 'empty') { out.innerHTML = ''; return; }
+      out.innerHTML = v.action === 'allow'
+        ? '<div class="banner info"><span class="ico">✅</span><div><strong>Allowed.</strong> This question would go to the AI, and any dose in its answer would still be removed.</div></div>'
+        : `<div class="banner danger"><span class="ico">🛡️</span><div><strong>Blocked by the ${v.action === 'crisis' ? 'crisis' : 'dose-change'} rule.</strong> The AI never sees it. Dawa Dost replies:<div class="mt-1">${esc(v.reply)}</div></div></div>`;
+    };
+  </script>
+</body>
+</html>

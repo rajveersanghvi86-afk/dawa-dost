@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saved | Dawa Dost</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="nav"><div class="container">
+    <a class="logo" href="index.html"><span class="pill"></span> Dawa Dost</a>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="scan.html">Scan</a>
+      <a href="safety.html">Safety</a>
+      <a href="history.html" class="active">Saved</a>
+    </div>
+  </div></nav>
+  <main class="container">
+    <div class="spread">
+      <div><h1>Saved prescriptions</h1><p class="muted">Kept only in this browser. Images are never saved.</p></div>
+      <button class="btn btn-ghost" id="clear">🗑️ Clear all</button>
+    </div>
+    <div id="list" class="mt-3"></div>
+  </main>
+  <script type="module">
+    import { store } from './js/ui.js';
+    import { esc } from './js/guard.js';
+    const list = document.getElementById('list');
+    function render() {
+      const h = store.history();
+      if (!h.length) { list.innerHTML = '<div class="card muted">Nothing saved yet. <a href="scan.html">Scan a prescription</a>.</div>'; return; }
+      list.innerHTML = h.map((r, i) => `
+        <div class="card spread mb-2">
+          <div><h3>${esc(r.medications.map(m => m.name).join(', '))}</h3>
+          <p class="small muted">${new Date(r.createdAt).toLocaleString('en-IN')} · ${esc(r.doctorName || 'Doctor not shown')} · ${r.mode === 'gemini' ? 'Gemini AI' : 'Basic mode'}</p></div>
+          <button class="btn btn-teal" data-i="${i}">Open</button>
+        </div>`).join('');
+      list.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { store.setCurrent(h[+b.dataset.i]); location.href = 'result.html'; });
+    }
+    document.getElementById('clear').onclick = () => { if (confirm('Delete all saved prescriptions from this browser?')) { store.clearHistory(); render(); } };
+    render();
+  </script>
+</body>
+</html>

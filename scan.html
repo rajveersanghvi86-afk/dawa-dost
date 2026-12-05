@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scan | Dawa Dost</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="nav"><div class="container">
+    <a class="logo" href="index.html"><span class="pill"></span> Dawa Dost</a>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="scan.html" class="active">Scan</a>
+      <a href="safety.html">Safety</a>
+      <a href="history.html">Saved</a>
+    </div>
+  </div></nav>
+
+  <main class="container">
+    <h1>Scan a prescription</h1>
+    <p class="muted mt-1">Printed prescriptions work best. Handwriting works with Gemini, but always check the result.</p>
+
+    <!-- Step A: settings -->
+    <div class="card mt-3" id="settings">
+      <div class="spread">
+        <div>
+          <h3>Gemini API key</h3>
+          <p class="small muted">Free from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Stored only in this browser. Without a key, Dawa Dost uses Basic mode (on-device text reading, no AI explanations).</p>
+        </div>
+        <span class="badge" id="mode-badge">Checking…</span>
+      </div>
+      <div class="row mt-1">
+        <input type="password" id="key" placeholder="Paste your Gemini API key" style="flex:1;min-width:240px" autocomplete="off">
+        <button class="btn btn-teal" id="save-key">Save key</button>
+        <button class="btn btn-ghost hidden" id="clear-key">Remove key</button>
+      </div>
+      <div class="row mt-2">
+        <label for="lang"><strong>Explain in:</strong></label>
+        <select id="lang"></select>
+      </div>
+    </div>
+
+    <!-- Step B: choose image -->
+    <div class="scan-grid mt-3" id="pick-step">
+      <div class="card">
+        <div class="drop" id="drop">
+          <div class="big-ico">📄</div>
+          <h3>Drop a prescription photo here</h3>
+          <p class="small muted mt-1">JPG, PNG or WEBP</p>
+          <div class="row mt-2" style="justify-content:center">
+            <label for="file" class="btn btn-ghost">📁 Choose file</label>
+            <label for="camera" class="btn btn-primary">📷 Take photo</label>
+          </div>
+          <input type="file" id="file" accept="image/*" hidden>
+          <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Try a sample</h3>
+        <p class="small muted mb-2">Fictional prescriptions. They go through the same real reading process as your photo.</p>
+        <div id="samples"></div>
+      </div>
+    </div>
+
+    <!-- Step C: privacy mask -->
+    <div class="card mt-3 hidden" id="mask-step">
+      <div class="spread">
+        <div>
+          <h2>🔒 Hide private details first</h2>
+          <p class="muted">Drag a box over the patient's <strong>name, phone number and address</strong>. Only this masked image is sent to the AI.</p>
+        </div>
+        <span class="badge warn" id="mask-count">0 areas hidden</span>
+      </div>
+      <div class="row mt-2 mb-2">
+        <button class="btn btn-ghost" id="mask-top">⬛ Hide top strip</button>
+        <button class="btn btn-ghost" id="mask-undo">↩ Undo</button>
+        <button class="btn btn-ghost" id="mask-clear">✕ Clear</button>
+        <button class="btn btn-ghost" id="mask-back">← Pick another</button>
+      </div>
+      <div class="redact-wrap"><canvas id="canvas"></canvas></div>
+      <div class="row mt-3">
+        <button class="btn btn-primary btn-big" id="go">Read this prescription →</button>
+        <span class="small muted" id="go-note"></span>
+      </div>
+    </div>
+
+    <!-- Step D: progress -->
+    <div class="card mt-3 hidden" id="progress-step">
+      <h3 id="progress-text">Starting…</h3>
+      <div class="progress mt-2"><div id="bar"></div></div>
+      <p class="small muted mt-1" id="progress-mode"></p>
+    </div>
+  </main>
+
+  <footer><div class="container">Dawa Dost is for understanding only. It is not medical advice.</div></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin="anonymous" defer></script>
+  <script type="module">
+    import { LANGS, getLang, setLang } from './js/i18n.js';
+    import { getKey, setKey, readPrescription } from './js/gemini.js';
+    import { readBasic } from './js/basicOcr.js';
+    import { createRedactor } from './js/redact.js';
+    import { detectInteractions } from './js/interactions.js';
+    import { scrubPII } from './js/guard.js';
+    import { store, toast } from './js/ui.js';
+
+    const $ = id => document.getElementById(id);
+    const SAMPLES = [
+      { file: 'samples/grandma-bp-sugar.svg', title: 'Grandma: BP, sugar, heart', note: '5 medicines, 1 clash' },
+      { file: 'samples/fever-cold.svg', title: 'Fever and cold', note: 'Antibiotic + SOS medicine' },
+    ];
+
+    // Settings
+    const langSel = $('lang');
+    for (const [code, l] of Object.entries(LANGS)) langSel.add(new Option(l.name, code));
+    langSel.value = getLang();
+    langSel.onchange = () => setLang(langSel.value);
+
+    function refreshKeyUI() {
+      const has = !!getKey();
+      $('key').value = has ? '••••••••••••••••••••' : '';
+      $('key').disabled = has;
+      $('save-key').classList.toggle('hidden', has);
+      $('clear-key').classList.toggle('hidden', !has);
+      $('mode-badge').textContent = has ? '✨ Gemini AI mode' : '📴 Basic mode (no key)';
+      $('mode-badge').className = 'badge ' + (has ? 'ok' : 'warn');
+    }
+    $('save-key').onclick = () => {
+      const k = $('key').value.trim();
+      if (k.length < 20) return toast('That does not look like a Gemini API key.');
+      setKey(k); refreshKeyUI(); toast('Key saved in this browser.');
+    };
+    $('clear-key').onclick = () => { setKey(''); refreshKeyUI(); };
+    refreshKeyUI();
+
+    // Samples: rendered to a real PNG image, then read exactly like a photo.
+    const sampleBox = $('samples');
+    SAMPLES.forEach(s => {
+      const el = document.createElement('div');
+      el.className = 'sample';
+      el.innerHTML = `<img src="${s.file}" alt=""><div><strong>${s.title}</strong><div class="small muted">${s.note}</div></div>`;
+      el.onclick = async () => openMask(await svgToPng(s.file), s.title);
+      sampleBox.appendChild(el);
+    });
+    async function svgToPng(url) {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth * 1.5; c.height = img.naturalHeight * 1.5;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return new Promise(r => c.toBlob(r, 'image/png'));
+    }
+
+    // Upload
+    const drop = $('drop');
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+    drop.ondragleave = () => drop.classList.remove('drag');
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) openMask(f, f.name); };
+    $('file').onchange = e => e.target.files[0] && openMask(e.target.files[0], e.target.files[0].name);
+    $('camera').onchange = e => e.target.files[0] && openMask(e.target.files[0], 'Camera photo');
+
+    // Privacy mask
+    const redactor = createRedactor($('canvas'), {
+      onChange: n => {
+        $('mask-count').textContent = `${n} area${n === 1 ? '' : 's'} hidden`;
+        $('mask-count').className = 'badge ' + (n ? 'ok' : 'warn');
+        $('go-note').textContent = n ? '' : 'Tip: hide the patient details before continuing.';
+      },
+    });
+    let sourceLabel = '';
+    async function openMask(blob, label) {
+      if (!blob.type.startsWith('image/')) return toast('Please choose an image file.');
+      sourceLabel = label;
+      $('pick-step').classList.add('hidden');
+      $('mask-step').classList.remove('hidden');
+      try { await redactor.load(blob); } catch { toast('Could not open that image.'); showPick(); }
+      $('mask-step').scrollIntoView({ behavior: 'smooth' });
+    }
+    function showPick() { $('mask-step').classList.add('hidden'); $('pick-step').classList.remove('hidden'); }
+    $('mask-top').onclick = () => redactor.maskTop();
+    $('mask-undo').onclick = () => redactor.undo();
+    $('mask-clear').onclick = () => redactor.clear();
+    $('mask-back').onclick = showPick;
+
+    $('go').onclick = async () => {
+      const masked = await redactor.toBlob();
+      const useAI = !!getKey();
+      $('mask-step').classList.add('hidden');
+      $('progress-step').classList.remove('hidden');
+      $('progress-mode').textContent = useAI ? 'Mode: Gemini AI (only the masked image is sent)' : 'Mode: Basic (everything stays on this device)';
+      const onProgress = (txt, pct) => { $('progress-text').textContent = txt; $('bar').style.width = pct + '%'; };
+      try {
+        const r = useAI ? await readPrescription(masked, onProgress) : await readBasic(masked, onProgress);
+        if (!r.isPrescription || !r.medications.length) throw new Error('No medicines were found. Try a clearer, well-lit photo of a printed prescription.');
+        onProgress('Done', 100);
+        store.setCurrent({
+          id: Date.now().toString(36),
+          createdAt: new Date().toISOString(),
+          source: sourceLabel,
+          mode: useAI ? 'gemini' : 'basic',
+          maskedAreas: redactor.count(),
+          doctorName: r.doctorName || null,
+          date: r.date || null,
+          rawText: scrubPII(r.rawText || '').text,
+          ocrConfidence: r.ocrConfidence ?? null,
+          medications: r.medications,
+          warnings: detectInteractions(r.medications),
+          explanations: {},
+        });
+        location.href = 'result.html';
+      } catch (err) {
+        const msg = err.message === 'NO_KEY' ? 'Add a Gemini key first.' : err.message;
+        $('progress-text').textContent = '⚠️ ' + msg;
+        $('bar').style.background = 'var(--danger)';
+        setTimeout(() => { $('progress-step').classList.add('hidden'); $('bar').style.background = ''; $('mask-step').classList.remove('hidden'); }, 4000);
+      }
+    };
+  </script>
+</body>
+</html>

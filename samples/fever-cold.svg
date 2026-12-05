@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1100" viewBox="0 0 800 1100" font-family="Arial, Helvetica, sans-serif">
+<rect width="800" height="1100" fill="#fffdf8"/>
+<rect x="0" y="0" width="800" height="12" fill="#0f766e"/>
+<text x="400" y="70" font-size="34" font-weight="bold" text-anchor="middle" fill="#0f766e">Sample Children &amp; Family Clinic</text>
+<text x="400" y="108" font-size="22" text-anchor="middle" fill="#222">Dr. R. Iyer, MBBS, DCH</text>
+<text x="400" y="138" font-size="17" text-anchor="middle" fill="#555">Reg. No. DEMO-0002  |  Mon–Sat 10am–1pm, 5pm–8pm</text>
+<line x1="50" y1="162" x2="750" y2="162" stroke="#0f766e" stroke-width="2"/>
+<text x="60" y="205" font-size="22">Patient: Aarav S. (14 M)  Ph: 90000 22222</text>
+<text x="560" y="205" font-size="22">Date: 04/12/2026</text>
+<text x="60" y="240" font-size="22">Address: 12, Sample Nagar, Mumbai 400058</text>
+<text x="60" y="275" font-size="20" fill="#444">Complaints: routine follow-up</text>
+<line x1="50" y1="300" x2="750" y2="300" stroke="#ccc" stroke-width="1"/>
+<text x="60" y="370" font-size="56" font-weight="bold" font-family="Georgia, serif" fill="#0f766e">℞</text>
+<text x="70" y="430" font-size="26" font-weight="bold">1. Tab. Amoxicillin 500 mg</text>
+<text x="560" y="430" font-size="26" font-weight="bold">1 - 1 - 1</text>
+<text x="100" y="464" font-size="21" fill="#333">After food  x 5 days</text>
+<text x="70" y="518" font-size="26" font-weight="bold">2. Tab. Paracetamol 650 mg</text>
+<text x="560" y="518" font-size="26" font-weight="bold">SOS</text>
+<text x="100" y="552" font-size="21" fill="#333">For fever above 100°F, not more than 3 in a day</text>
+<text x="70" y="606" font-size="26" font-weight="bold">3. Tab. Cetirizine 10 mg</text>
+<text x="560" y="606" font-size="26" font-weight="bold">0 - 0 - 1</text>
+<text x="100" y="640" font-size="21" fill="#333">At night  x 5 days</text>
+
+<text x="60" y="714" font-size="21" fill="#222">Advice: Plenty of fluids. Complete the full antibiotic course.</text>
+<text x="560" y="1010" font-size="22" font-style="italic">Dr. R. Iyer</text>
+<line x1="540" y1="985" x2="760" y2="985" stroke="#999"/>
+<text x="400" y="1075" font-size="16" text-anchor="middle" fill="#c0392b">SAMPLE PRESCRIPTION FOR DEMO ONLY. Fictional clinic, doctor and patient.</text>
+</svg>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your medicines | Dawa Dost</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="nav"><div class="container">
+    <a class="logo" href="index.html"><span class="pill"></span> Dawa Dost</a>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="scan.html">Scan</a>
+      <a href="safety.html">Safety</a>
+      <a href="history.html">Saved</a>
+    </div>
+  </div></nav>
+
+  <main class="container">
+    <div class="spread no-print">
+      <div>
+        <h1>Your medicines</h1>
+        <p class="muted" id="meta"></p>
+      </div>
+      <div class="row">
+        <select id="lang" aria-label="Language"></select>
+        <button class="btn btn-teal" id="speak">🔊 Read aloud</button>
+        <button class="btn btn-ghost" id="print">🖨️ Print chart</button>
+        <button class="btn btn-ghost" id="save">💾 Save</button>
+      </div>
+    </div>
+
+    <div class="banner info mt-2 no-print"><span class="ico">ℹ️</span><div id="disclaimer"></div></div>
+    <div id="warnings" class="no-print"></div>
+
+    <div class="result-grid mt-2">
+      <div>
+        <div id="meds"></div>
+        <details class="card mt-2 no-print">
+          <summary><strong>What the scanner read</strong> <span class="small muted">(private details hidden)</span></summary>
+          <pre id="raw" class="small mt-2" style="white-space:pre-wrap;font-family:inherit"></pre>
+        </details>
+      </div>
+
+      <div class="chart-col">
+        <div class="chart" id="chart"></div>
+
+        <div class="card mt-3 no-print" id="ask-card">
+          <h3>💬 Ask Dawa Dost</h3>
+          <p class="small muted">Questions about these medicines. Questions about changing a dose, or anything that sounds like a crisis, are answered by fixed safety rules instead of the AI.</p>
+          <div class="ask-log" id="log"></div>
+          <form class="row" id="ask-form">
+            <input type="text" id="q" placeholder="e.g. Can I take Metformin with tea?" style="flex:1">
+            <button class="btn btn-primary" id="ask-btn">Ask</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="no-print"><div class="container">Dawa Dost is for understanding only. It is not medical advice. Always follow your doctor and pharmacist.</div></footer>
+
+  <script type="module">
+    import { LANGS, t, getLang, setLang } from './js/i18n.js';
+    import { getKey, explainMedicines, askQuestion } from './js/gemini.js';
+    import { checkQuestion, cleanExplanation, stripDoseNumbers, scrubPII, esc } from './js/guard.js';
+    import { renderChart, chartSpeech, SLOTS } from './js/schedule.js';
+    import { store, speech, toast } from './js/ui.js';
+
+    const $ = id => document.getElementById(id);
+    const data = store.getCurrent();
+    if (!data) location.replace('scan.html');
+
+    let lang = getLang();
+    const langSel = $('lang');
+    for (const [code, l] of Object.entries(LANGS)) langSel.add(new Option(l.name, code));
+    langSel.value = lang;
+    langSel.onchange = () => { lang = langSel.value; setLang(lang); speech.stop(); render(); loadExplanations(); };
+
+    // Header details
+    const modeBadge = data.mode === 'gemini' ? '<span class="badge ok">✨ Read by Gemini AI</span>' : `<span class="badge warn">📴 Basic mode · OCR confidence ${data.ocrConfidence ?? '?'}%</span>`;
+    $('meta').innerHTML = `${modeBadge} ${data.doctorName ? '· ' + esc(data.doctorName) : ''} ${data.date ? '· ' + esc(data.date) : ''} · 🔒 ${data.maskedAreas} private area${data.maskedAreas === 1 ? '' : 's'} hidden before reading`;
+    $('raw').textContent = data.rawText || '(nothing)';
+
+    function render() {
+      $('disclaimer').textContent = t('notAdvice', lang);
+      renderWarnings();
+      $('chart').innerHTML = renderChart(data.medications, lang);
+      renderMeds();
+    }
+
+    function renderWarnings() {
+      const unclear = data.medications.filter(m => m.unclearFields.length);
+      let html = data.warnings.map(w => `
+        <div class="banner ${w.level === 'high' ? 'danger' : 'warn'}"><span class="ico">${w.level === 'high' ? '🛑' : '⚠️'}</span>
+          <div><strong>${w.level === 'high' ? 'Serious medicine clash' : 'Possible medicine clash'}</strong><div>${esc(w.message)}</div>
+          <div class="small muted">From Dawa Dost's fixed clash list, not the AI.</div></div></div>`).join('');
+      if (unclear.length) html += `
+        <div class="banner warn"><span class="ico">🔍</span><div><strong>${unclear.length} medicine${unclear.length > 1 ? 's' : ''} could not be read fully</strong>
+        <div>${esc(t('confirm', lang))}. The unclear parts are highlighted in yellow.</div></div></div>`;
+      $('warnings').innerHTML = html;
+    }
+
+    function whenText(m) {
+      if (m.asNeeded) return t('asNeeded', lang);
+      const s = SLOTS.filter(x => m.pattern[x.key] > 0).map(x => `${x.ico} ${t(x.key, lang)}`);
+      return s.length ? s.join(' · ') : t('asDirected', lang);
+    }
+    function foodText(m) { return m.food === 'before' ? t('before', lang) : m.food === 'after' ? t('after', lang) : m.food === 'with' ? t('with', lang) : ''; }
+
+    function renderMeds() {
+      const ex = data.explanations[lang];
+      $('meds').innerHTML = data.medications.map((m, i) => {
+        const u = f => m.unclearFields.includes(f) ? ' unclear' : '';
+        const conf = m.confidence === 'high' ? 'ok' : m.confidence === 'medium' ? 'warn' : 'danger';
+        const e = ex?.[i];
+        let body;
+        if (e) body = `
+          <div><h4>${esc(t('forWhat', lang))}</h4><p>${esc(e.purpose)}</p></div>
+          ${e.howToTake.length ? `<div><h4>${esc(t('howTo', lang))}</h4><ul>${e.howToTake.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+          ${e.sideEffects.length ? `<div><h4>${esc(t('sideFx', lang))}</h4><ul>${e.sideEffects.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+          ${e.callDoctorIf.length ? `<div><h4>${esc(t('callDoc', lang))}</h4><ul>${e.callDoctorIf.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+          ${e.removed ? `<p class="small"><span class="badge saffron">🛡️ Safety filter removed ${e.removed} dose mention${e.removed > 1 ? 's' : ''} from the AI's text</span></p>` : ''}`;
+        else if (explainState === 'loading') body = '<div class="skeleton" style="width:70%"></div><div class="skeleton"></div><div class="skeleton" style="width:85%"></div>';
+        else body = `<p class="small muted">${esc(explainState)}</p>`;
+        return `
+          <div class="card med ${m.confidence === 'low' ? 'low' : ''}">
+            <div class="spread"><h3 class="${u('name')}">${esc(m.name)}</h3><span class="badge ${conf}">${m.confidence} confidence</span></div>
+            <div class="chips">
+              <span class="chip${u('strength')}">${esc(m.strength || '? strength')}</span>
+              <span class="chip${u('pattern')}">${esc(whenText(m))}</span>
+              ${foodText(m) ? `<span class="chip">${esc(foodText(m))}</span>` : ''}
+              ${m.durationDays ? `<span class="chip">${m.durationDays} ${esc(t('days', lang))}</span>` : ''}
+            </div>
+            ${m.instructions ? `<p class="small mt-1"><strong>Doctor's note:</strong> ${esc(m.instructions)}</p>` : ''}
+            <div class="explain">${body}</div>
+          </div>`;
+      }).join('');
+    }
+
+    let explainState = '';
+    async function loadExplanations() {
+      if (data.explanations[lang]) return;
+      if (!getKey()) { explainState = 'Simple explanations need a Gemini key (Basic mode only reads the prescription). Add a key on the Scan page.'; renderMeds(); return; }
+      explainState = 'loading'; renderMeds();
+      const forLang = lang;
+      try {
+        const items = await explainMedicines(data.medications, forLang);
+        data.explanations[forLang] = data.medications.map((m, i) => cleanExplanation(items[i] || { name: m.name }, forLang));
+        store.setCurrent(data);
+        explainState = '';
+      } catch (e) {
+        explainState = 'Could not load explanations: ' + e.message;
+      }
+      if (forLang === lang) renderMeds();
+    }
+
+    // Read aloud
+    let speaking = false;
+    $('speak').onclick = () => {
+      if (speaking) { speech.stop(); speaking = false; $('speak').textContent = '🔊 Read aloud'; return; }
+      const text = chartSpeech(data.medications, data.explanations[lang], lang);
+      const used = speech.speak(text, lang, () => { speaking = false; $('speak').textContent = '🔊 Read aloud'; });
+      if (!used) return toast('Read-aloud is not supported in this browser.');
+      if (!used.toLowerCase().startsWith(LANGS[lang].speech.slice(0, 2))) toast(`No ${LANGS[lang].name} voice on this device. Using ${used}.`);
+      speaking = true; $('speak').textContent = '⏹ Stop';
+    };
+
+    $('print').onclick = () => { document.body.classList.add('print-only-chart'); window.print(); document.body.classList.remove('print-only-chart'); };
+    $('save').onclick = () => { store.save(data) ? toast('Saved on this device.') : toast('Could not save (storage full or blocked).'); };
+
+    // Ask box: safety rules first, AI only if allowed
+    function bubble(cls, tag, text) {
+      const d = document.createElement('div');
+      d.className = 'bubble ' + cls;
+      d.innerHTML = `<span class="tag">${esc(tag)}</span>${esc(text)}`;
+      $('log').appendChild(d);
+      d.scrollIntoView({ block: 'nearest' });
+      return d;
+    }
+    $('ask-form').onsubmit = async e => {
+      e.preventDefault();
+      const q = $('q').value.trim();
+      if (!q) return;
+      $('q').value = '';
+      const safeQ = scrubPII(q).text;
+      bubble('me', 'You', safeQ);
+      const verdict = checkQuestion(safeQ, lang);
+      if (verdict.action !== 'allow') {
+        bubble('guard', verdict.action === 'crisis' ? '🛡️ Safety rule: crisis support (AI not used)' : '🛡️ Safety rule: dose changes (AI not used)', verdict.reply);
+        return;
+      }
+      if (!getKey()) { bubble('bot', 'Dawa Dost', 'Questions need a Gemini key. Add one on the Scan page.'); return; }
+      const wait = bubble('bot', 'Dawa Dost', '…');
+      $('ask-btn').disabled = true;
+      try {
+        const a = await askQuestion(safeQ, data.medications, lang);
+        const clean = stripDoseNumbers(a, lang);
+        wait.innerHTML = `<span class="tag">Dawa Dost (Gemini)${clean.removed ? ' · 🛡️ dose removed' : ''}</span>${esc(clean.text)}`;
+      } catch (err) {
+        wait.innerHTML = `<span class="tag">Dawa Dost</span>${esc('Sorry, I could not answer: ' + err.message)}`;
+      }
+      $('ask-btn').disabled = false;
+    };
+
+    if (data) { render(); loadExplanations(); }
+  </script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dawa Dost: your medicines, explained in your language</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="nav"><div class="container">
+    <a class="logo" href="index.html"><span class="pill"></span> Dawa Dost</a>
+    <div class="nav-links">
+      <a href="index.html" class="active">Home</a>
+      <a href="scan.html">Scan</a>
+      <a href="safety.html">Safety</a>
+      <a href="history.html">Saved</a>
+    </div>
+  </div></nav>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="badge saffron">दवा दोस्त · SparkX HealGen</span>
+        <h1 class="mt-2">Your medicines, <span>explained in your language.</span></h1>
+        <p class="lead">Take a photo of a prescription. Dawa Dost reads it with Gemini AI, explains every medicine in simple Hindi, Marathi, Gujarati or English, and makes a picture chart that anyone at home can follow.</p>
+        <div class="row mt-3">
+          <a href="scan.html" class="btn btn-primary btn-big">📷 Scan a prescription</a>
+          <a href="safety.html" class="btn btn-ghost btn-big">🛡️ See the safety tests</a>
+        </div>
+      </div>
+      <div class="card" id="preview" aria-label="Example medicine chart"></div>
+    </section>
+
+    <section class="steps">
+      <div class="card step"><div class="num">1</div><h3>Hide private details</h3><p class="muted">Drag a black box over the patient's name and phone number. Only the masked photo leaves your phone.</p></div>
+      <div class="card step"><div class="num">2</div><h3>AI reads, rules check</h3><p class="muted">Gemini reads the prescription. Fixed safety rules then flag anything unclear, check for medicine clashes and remove any dose the AI tries to invent.</p></div>
+      <div class="card step"><div class="num">3</div><h3>Understand and follow</h3><p class="muted">A ☀️ 🌤️ 🌙 chart for the fridge, explanations read aloud in your language, and a guarded Ask box for questions.</p></div>
+    </section>
+
+    <section class="card mt-4">
+      <h2>Why it matters</h2>
+      <p class="mt-1 muted">Older patients often take several medicines a day from a prescription written in English shorthand like "1-0-1, PC, x30d". Family members translate it from memory, and mistakes are easy. Dawa Dost turns it into something a grandparent can read, or listen to, in their own language, and never changes what the doctor wrote.</p>
+    </section>
+  </main>
+
+  <footer><div class="container spread">
+    <span>Dawa Dost is for understanding only. It is not medical advice. Always follow your doctor and pharmacist.</span>
+    <span>Built by Rajveer Sanghvi · SparkX 2026</span>
+  </div></footer>
+
+  <script type="module">
+    import { renderChart } from './js/schedule.js';
+    const demo = [
+      { name: 'Metformin', strength: '500 mg', form: 'tablet', pattern: { morning: 1, afternoon: 0, evening: 0, night: 1 }, food: 'after', durationDays: 30, asNeeded: false, unclearFields: [] },
+      { name: 'Amlodipine', strength: '5 mg', form: 'tablet', pattern: { morning: 1, afternoon: 0, evening: 0, night: 0 }, food: 'after', durationDays: 30, asNeeded: false, unclearFields: [] },
+      { name: 'Paracetamol', strength: '650 mg', form: 'tablet', pattern: { morning: 0, afternoon: 0, evening: 0, night: 0 }, food: 'unknown', durationDays: null, asNeeded: true, unclearFields: [] },
+    ];
+    const el = document.getElementById('preview');
+    el.classList.add('chart'); el.style.padding = '0';
+    el.innerHTML = renderChart(demo, 'hi');
+  </script>
+</body>
+</html>
