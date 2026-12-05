@@ -12,7 +12,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Dawa Dost">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="description" content="Take a photo of a prescription and understand every medicine in Hindi, Marathi, Gujarati or English.">
+  <meta name="description" content="Take a photo of a prescription and understand every medicine in 12 Indian languages.">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -71,7 +71,7 @@
   <footer class="no-print"><div class="container">Dawa Dost is for understanding only. It is not medical advice. Always follow your doctor and pharmacist.</div></footer>
 
   <script type="module">
-    import { LANGS, t, getLang, setLang } from './js/i18n.js';
+    import { LANGS, t, getLang, setLang, dirOf } from './js/i18n.js';
     import { getKey, explainMedicines, askQuestion } from './js/gemini.js';
     import { checkQuestion, cleanExplanation, stripDoseNumbers, scrubPII, esc } from './js/guard.js';
     import { renderChart, chartSpeech, SLOTS } from './js/schedule.js';
@@ -93,6 +93,7 @@
     $('raw').textContent = data.rawText || '(nothing)';
 
     function render() {
+      for (const id of ['meds', 'chart', 'disclaimer']) $(id).dir = dirOf(lang);
       $('disclaimer').textContent = t('notAdvice', lang);
       renderWarnings();
       $('chart').innerHTML = renderChart(data.medications, lang);
@@ -135,9 +136,9 @@
         else body = `<p class="small muted">${esc(explainState)}</p>`;
         return `
           <div class="card med ${m.confidence === 'low' ? 'low' : ''}">
-            <div class="spread"><h3 class="${u('name')}">${esc(m.name)}</h3><span class="badge ${conf}">${m.confidence} confidence</span></div>
+            <div class="spread"><h3 class="${u('name')}"><bdi>${esc(m.name)}</bdi></h3><span class="badge ${conf}">${m.confidence} confidence</span></div>
             <div class="chips">
-              <span class="chip${u('strength')}">${esc(m.strength || '? strength')}</span>
+              <span class="chip${u('strength')}"><bdi>${esc(m.strength || '? strength')}</bdi></span>
               <span class="chip${u('pattern')}">${esc(whenText(m))}</span>
               ${foodText(m) ? `<span class="chip">${esc(foodText(m))}</span>` : ''}
               ${m.durationDays ? `<span class="chip">${m.durationDays} ${esc(t('days', lang))}</span>` : ''}
@@ -183,6 +184,7 @@
     function bubble(cls, tag, text) {
       const d = document.createElement('div');
       d.className = 'bubble ' + cls;
+      d.dir = 'auto';
       d.innerHTML = `<span class="tag">${esc(tag)}</span>${esc(text)}`;
       $('log').appendChild(d);
       d.scrollIntoView({ block: 'nearest' });

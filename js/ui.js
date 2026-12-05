@@ -35,7 +35,8 @@ export const speech = {
     const want = LANGS[lang]?.speech || 'en-IN';
     const voices = speechSynthesis.getVoices();
     const pick = code => voices.find(v => v.lang.replace('_', '-').toLowerCase().startsWith(code.toLowerCase().slice(0, 2)));
-    const voice = pick(want) || (lang === 'mr' || lang === 'gu' ? pick('hi-IN') : null);
+    // Marathi uses the same script as Hindi, so a Hindi voice can read it. Other scripts need their own voice.
+    const voice = pick(want) || (lang === 'mr' ? pick('hi-IN') : null);
     const u = new SpeechSynthesisUtterance(text);
     u.lang = voice?.lang || want;
     if (voice) u.voice = voice;

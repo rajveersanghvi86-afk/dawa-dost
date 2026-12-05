@@ -1,7 +1,7 @@
 {
   "name": "Dawa Dost: medicines explained in your language",
   "short_name": "Dawa Dost",
-  "description": "Take a photo of a prescription and understand every medicine in Hindi, Marathi, Gujarati or English.",
+  "description": "Take a photo of a prescription and understand every medicine in 12 Indian languages.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",

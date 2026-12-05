@@ -3,7 +3,7 @@
 **Your medicines, explained in your language.**
 Entry for **SparkX National AI Challenge 2026 (Techfest, IIT Bombay)**, Senior category, Generative AI track, Theme S2 *HealGen: Accessible Healthcare*.
 
-Take a photo of a prescription. Dawa Dost reads it with Google Gemini, explains every medicine in simple **Hindi, Marathi, Gujarati or English**, reads it aloud, and makes a ☀️ 🌤️ 🌙 picture chart that anyone at home can follow.
+Take a photo of a prescription. Dawa Dost reads it with Google Gemini, explains every medicine in simple words in **12 languages** (Hindi, Marathi, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, Odia, Urdu, English), reads it aloud, and makes a ☀️ 🌤️ 🌙 picture chart that anyone at home can follow.
 
 ## Why
 Older patients often take several medicines a day from prescriptions written in English shorthand ("1-0-1, PC, x30d"). Family members translate from memory, and mistakes are easy. Dawa Dost makes the prescription understandable for the person who actually takes the medicine, without ever changing what the doctor wrote.
@@ -50,7 +50,7 @@ js/interactions.js medicine clash rules
 js/schedule.js     pill chart
 js/redact.js       privacy mask
 js/basicOcr.js     Basic mode (Tesseract OCR, on device)
-js/i18n.js         labels in 4 languages
+js/i18n.js         labels in 12 languages
 samples/           fictional prescriptions for demos
 ```
 
@@ -58,7 +58,8 @@ samples/           fictional prescriptions for demos
 - Not a medical device and not medical advice. Always follow your doctor and pharmacist.
 - Handwriting reading depends on Gemini and can be wrong. That is why unclear parts are highlighted and the user is asked to confirm with a pharmacist.
 - The clash list is small (13 well-known pairs) and does not replace a pharmacist's check.
-- Read-aloud uses the voices installed on the device. Some phones have no Marathi or Gujarati voice and fall back to Hindi.
+- Read-aloud uses the voices installed on the device. Not every phone has a voice for every language (Marathi falls back to Hindi).
+- Chart labels and safety messages in the 8 newest languages (Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, Odia, Urdu) still need review by native speakers. Crisis messages also show the English version underneath.
 - The Gemini key sits in the browser. This is fine for a demo; a real launch would move calls to a small server.
 
 ## Links

@@ -33,8 +33,8 @@ export function renderChart(meds, lang) {
   const head = slots.map(s => `<th class="${s.cls}"><span class="t-ico">${s.ico}</span>${esc(t(s.key, lang))}</th>`).join('');
   const rows = meds.map(m => {
     const low = m.unclearFields.includes('pattern') || m.unclearFields.includes('name');
-    const strength = m.strength ? `<small>${esc(m.strength)}</small>` : '<small class="unclear">⚠️ ? strength</small>';
-    const name = `${esc(m.name)}${strength}${m.durationDays ? `<small>${m.durationDays} ${esc(t('days', lang))}</small>` : ''}`;
+    const strength = m.strength ? `<small><bdi>${esc(m.strength)}</bdi></small>` : '<small class="unclear">⚠️ ? strength</small>';
+    const name = `<bdi>${esc(m.name)}</bdi>${strength}${m.durationDays ? `<small>${m.durationDays} ${esc(t('days', lang))}</small>` : ''}`;
     let cells;
     if (m.asNeeded) {
       cells = `<td colspan="${slots.length}"><strong>${esc(t('asNeeded', lang))}</strong></td>`;
